@@ -25,6 +25,12 @@ from PIL import Image
 from salt import SALT, TestDataset
 
 
+def set_name(root):
+    """Benchmark name of a test dir: .../CAMO/Test and .../CAMO both give CAMO."""
+    head, tail = os.path.split(os.path.normpath(root))
+    return os.path.basename(head) if tail.lower() == "test" and os.path.basename(head) else tail
+
+
 def evaluate(model, root, size, save_maps=None):
     import py_sod_metrics
     from py_sod_metrics import Smeasure, Emeasure, MAE, WeightedFmeasure
@@ -49,7 +55,7 @@ def evaluate(model, root, size, save_maps=None):
             SM.step(pred=p8, gt=gt); EM.step(pred=p8, gt=gt)
             MA.step(pred=p8, gt=gt); WF.step(pred=p8, gt=gt)
             if save_maps:
-                Image.fromarray(p8, mode="L").save(
+                Image.fromarray(p8).save(
                     os.path.join(save_maps, os.path.splitext(name)[0] + ".png"), compress_level=6)
     return {"mIoU": float(FM.get_results()["iou"]["dynamic"].mean()),
             "Smeasure": float(SM.get_results()["sm"]),
@@ -78,14 +84,19 @@ def main():
                  use_sidestem=not args.no_sidestem, backbone=args.backbone).cuda()
     sd = torch.load(args.ckpt, map_location="cuda")
     missing, unexpected = model.load_state_dict(sd, strict=False)
-    # Only the frozen backbone weights should be "missing" (they load from HF).
-    print(f"loaded {args.ckpt}: {len(unexpected)} unexpected keys", flush=True)
+    # Only the frozen backbone weights may be "missing" (they load from HF). A trainable key
+    # missing from the checkpoint would otherwise be scored at its random initialization.
+    absent = sorted(set(missing) & set(model.trainable_state_dict()))
+    if absent or unexpected:
+        raise SystemExit(f"{args.ckpt} does not match this configuration (check --backbone, "
+                         f"--lora_r, --no_sidestem): {len(absent)} trainable keys missing, "
+                         f"{len(unexpected)} unexpected, e.g. {(absent + list(unexpected))[:3]}")
+    print(f"loaded {args.ckpt}", flush=True)
     model.eval()
 
     per_set = {}
     for root in args.test_root:
-        sub = (os.path.join(args.save_maps, os.path.basename(root.rstrip("/\\")))
-               if args.save_maps else None)
+        sub = os.path.join(args.save_maps, set_name(root)) if args.save_maps else None
         per_set[root] = evaluate(model, root, args.size, save_maps=sub)
     for name, r in per_set.items():
         print(f"\n[{name}] " + ", ".join(f"{k}:{v:.4f}" for k, v in r.items()), flush=True)

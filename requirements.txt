@@ -1,14 +1,19 @@
 # Core
 torch>=2.4
 torchvision>=0.19
-transformers>=4.57          # DINOv3 support landed in 4.57
-peft>=0.13
+transformers>=4.57,<5       # 4.57 adds DINOv3; 5.x renames its modules, which breaks saved checkpoints
+peft>=0.18
 numpy
 pillow
 
 # Evaluation metrics (S-measure, E-measure, F-measure, MAE)
 pysodmetrics>=1.4           # imported as `py_sod_metrics`
 
+# evaluation/ scripts (paired tests, map rescoring, benchmark strata)
+scipy
+opencv-python-headless
+
 # Exact versions this release was developed and tested with:
 #   torch==2.10.0  torchvision==0.25.0  transformers==4.57.3
 #   peft==0.18.0   numpy==2.2.6  pillow==12.1.1  pysodmetrics==1.6.0
+# Also checked with torch 2.14.1, transformers 4.57.6, peft 0.21.3, pillow 12.3.0.

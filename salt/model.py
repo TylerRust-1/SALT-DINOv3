@@ -1,4 +1,4 @@
-"""SALT: Side-stem, Attention-gated U-Net, Low-rank Tuning.
+"""SALT: Side-stem, Attention-gated U-Net, LoRA Tuned.
 
 A lightweight adaptation of a frozen isotropic ViT backbone (DINOv3 ViT-L/16 by
 default, DINOv2 ViT-L/14 optional) for binary foreground segmentation
@@ -26,9 +26,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from transformers import AutoModel
-from peft.tuners.lora import Linear as LoraLinear
+from peft import LoraConfig, inject_adapter_in_model
 
-# Ungated transformers-format backbones.
+# Transformers-format backbones. The DINOv3 entry is a third-party mirror of Meta's gated
+# facebook/dinov3-vitl16-pretrain-lvd1689m; the DINOv3 License applies to either copy.
+# Pass repo=... to SALT to load the official one after accepting its terms.
 REPOS = {
     "dinov3": "camenduru/dinov3-vitl16-pretrain-lvd1689m",  # ViT-L/16, SSL LVD-1689M
     "dinov2": "facebook/dinov2-large",                       # ViT-L/14, SSL LVD-142M
@@ -156,18 +158,13 @@ def _apply_lora_dino(model, r, alpha, dropout=0.05):
     handling both DINOv2 (attention.attention.{query,key,value}, attention.output.dense)
     and DINOv3 (attention.{q,k,v,o}_proj)."""
     blocks = _find_blocks(model)
-    n = 0
-    for blk in blocks:
-        attn = blk.attention
-        for _, parent in list(attn.named_modules()):
-            for child_name, child in list(parent.named_children()):
-                if isinstance(child, nn.Linear):
-                    setattr(parent, child_name, LoraLinear(
-                        child, adapter_name="default", r=r, lora_alpha=alpha,
-                        lora_dropout=dropout, fan_in_fan_out=False, bias="none",
-                        use_rslora=False))
-                    n += 1
-    print(f"Injected LoRA (r={r}, alpha={alpha}) into {n} attention projections "
+    attn = {id(m) for blk in blocks for m in blk.attention.modules()
+            if isinstance(m, nn.Linear)}
+    targets = [name for name, m in model.named_modules() if id(m) in attn]
+    inject_adapter_in_model(
+        LoraConfig(r=r, lora_alpha=alpha, lora_dropout=dropout, bias="none",
+                   target_modules=targets), model)
+    print(f"Injected LoRA (r={r}, alpha={alpha}) into {len(targets)} attention projections "
           f"({len(blocks)} blocks).")
 
 

@@ -70,7 +70,7 @@ released map sets cannot be checked against their own papers.
 ```bash
 tar xzf SALT-maps-cod-v1.0.0.tar.gz
 python ../evaluation/stat_tests.py score \
-    --maps cod672/CAMO --set CAMO --name check_camo
+    --maps cod672/CAMO --gt /data/CAMO/Test/GT --name check_camo
 python ../evaluation/stat_tests.py compare --a check_camo --b birefnet_CAMO --metrics Smeasure
 ```
 
@@ -81,9 +81,9 @@ already in [`../evaluation/per_image/`](../evaluation/per_image/).
 
 ```bash
 python eval.py --ckpt runs/salt_cod672/salt-best.pth --size 672 \
-    --test_root /data/CAMO/Test --save_maps maps_out
+    --test_root /data/CAMO/Test --save_maps maps_out     # writes maps_out/CAMO/*.png
 ```
 
 `--save_maps` is the same code path that produced the archives, including running the
-sigmoid and the upsample under bf16 autocast. That detail is load-bearing: promoting to
-fp32 there shifts mIoU by about 0.0015, which is most of the measured S-measure seed spread.
+sigmoid and the upsample under bf16 autocast. Promoting to fp32 there
+shifts mIoU by about 0.0015.

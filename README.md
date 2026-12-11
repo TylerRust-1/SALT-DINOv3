@@ -1,4 +1,9 @@
-# SALT — Side-stem, Attention-gated U-Net, LoRA Tuned
+# SALT: Side-stem, Attention-gated U-Net, LoRA Tuned
+
+Code and evaluation protocol for **When Does Resolution Help a Frozen Backbone? Global
+Attention at Resolution Predicts Scalable Low-Rank Adaptation for Camouflaged, Marine, and
+Salient Object Segmentation**, Tyler Rust and Chandra Kambhamettu, WACV 2027 (Evaluations and
+Datasets track).
 
 SALT adapts a **frozen** isotropic ViT backbone (DINOv3 ViT-L/16 by default) into a
 strong segmentation model for **camouflaged**, **marine-animal**, and **salient**
@@ -39,6 +44,13 @@ pip install -r requirements.txt
 
 The backbone weights download automatically from the Hugging Face Hub on first run
 (`camenduru/dinov3-vitl16-pretrain-lvd1689m`; `facebook/dinov2-large` for `--backbone dinov2`).
+The DINOv3 repository is a third-party mirror of the gated official release,
+`facebook/dinov3-vitl16-pretrain-lvd1689m`. The DINOv3 License applies to both; to load the
+official copy, accept its terms and pass `repo="facebook/dinov3-vitl16-pretrain-lvd1689m"` to
+`SALT`.
+
+Trained SALT checkpoints are not distributed. The prediction maps behind the tables are
+archived (see [`maps/`](maps/)).
 
 Training and evaluation require a CUDA GPU. If you hit out-of-memory, lower `--bs`;
 for `--bs` below 8 the trainer accumulates gradients to keep the effective batch at 16.
@@ -67,7 +79,8 @@ python train.py \
 ```
 
 Useful flags: `--backbone {dinov3,dinov2}`, `--lora_r 8 --lora_alpha 16`,
-`--size {336,504,672}`, `--no_sidestem`, `--seed`. Higher `--size` trades compute for
+`--size {336,504,672}`, `--no_sidestem`, `--seed`. The paper trains 20 epochs for camouflaged
+and marine models and 10 for salient ones (`--epochs 10`). Higher `--size` trades compute for
 accuracy (see below). The checkpoint (`salt-best.pth`) stores only the trainable
 parameters.
 
@@ -106,15 +119,15 @@ block, accuracy rises with resolution instead of saturating. On MAS3K:
 |------|-----|-----|-----|
 | mIoU | 0.845 | 0.867 | 0.878 |
 
-On MAS3K, resolution is a **training-time** choice: a checkpoint evaluated below its training
-resolution scores ~0.01 mIoU under one trained at that size, and gains nothing above it. This
-does not transfer to COD, where in a single-seed check the 672-trained model evaluated at 336
-beat the 336-trained model by 0.022 mIoU, so check on your own data before reusing a checkpoint
-at another size.
+Resolution is a **training-time** choice. In a single-seed check, the 672-trained checkpoint
+evaluated with `--size 336` scores below the model trained at 336: 0.824 against 0.845 mIoU on
+MAS3K, and 0.792 against 0.811 on the four-set camouflaged mean. Train at the size you will
+evaluate at.
 
 ## Evaluation protocol, per-image scores, and audits
 
-[`evaluation/`](evaluation/) holds the measurement side of the paper, and runs offline on CPU:
+[`evaluation/`](evaluation/) holds the measurement side of the paper. The map gate and the
+paired tests run offline on CPU:
 
 - **`evaluation/map_gate.py`** reproduces the map-validation gate. A per-image comparison is
   only valid if a baseline's released maps back the numbers it is cited for, so every
@@ -122,7 +135,7 @@ at another size.
   map sets, nine pass and six fail, one by 0.060.
 - **`evaluation/per_image/`** ships the per-image scores behind every comparison the paper
   makes, so the paired bootstrap and Wilcoxon tests rerun with no datasets and no checkpoints:
-  `python stat_tests.py compare --a oursdu336_HKU-IS --b sam2unet_HKU-IS`.
+  `python evaluation/stat_tests.py compare --a oursdu336_HKU-IS --b sam2unet_HKU-IS`.
 - **[`maps/`](maps/)** points at the archived prediction maps
   ([DOI 10.5281/zenodo.23554491](https://doi.org/10.5281/zenodo.23554491)): every map behind the three
   benchmark tables, all fifteen printed rows, ~128,000 PNGs over eleven benchmarks. A paper
@@ -133,7 +146,7 @@ at another size.
   matched-seed runs. There is no global noise band: each row is read against its own range.
 - **`evaluation/dataset_strata.py`** measures what each benchmark rewards, from ground truth
   alone.
-- **[`NEGATIVE_RESULTS.md`](NEGATIVE_RESULTS.md)** is the full search, including the five
+- **[`NEGATIVE_RESULTS.md`](NEGATIVE_RESULTS.md)** is the full search, including the seven
   additions that did not clear their configuration's seed range.
 
 ## Notes

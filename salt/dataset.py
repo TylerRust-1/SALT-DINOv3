@@ -116,7 +116,7 @@ class TestDataset:
         image = Image.open(self.images[self.index]).convert('RGB')
         gt = np.array(Image.open(self.gts[self.index]).convert('L'))
         d = {'image': image,
-             'label': Image.fromarray(np.zeros((image.size[1], image.size[0]), np.uint8), mode='L')}
+             'label': Image.fromarray(np.zeros((image.size[1], image.size[0]), np.uint8))}
         d = self.transform(d)
         name = os.path.basename(self.images[self.index])
         self.index += 1

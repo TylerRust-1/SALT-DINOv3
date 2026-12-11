@@ -1,4 +1,4 @@
-"""Training losses for SALT. The default recipe uses the structure loss alone
+"""Training losses for SALT. The default setup uses the structure loss alone
 (weighted BCE + weighted IoU); dice / SSIM / boundary terms are available and can
 be enabled through CODLoss weights."""
 import torch
@@ -65,7 +65,7 @@ def ssim_loss(pred, mask, window_size=11, sigma=1.5):
 
 class CODLoss(nn.Module):
     """Weighted sum of structure / dice / SSIM / boundary terms. Defaults to the
-    structure loss alone (the recipe used for the released results). Predictions
+    structure loss alone (the setting behind the released results). Predictions
     are cast to float32 for numerical safety under autocast."""
     def __init__(self, weight_structure=1.0, weight_dice=0.0, weight_ssim=0.0, weight_boundary=0.0):
         super().__init__()
